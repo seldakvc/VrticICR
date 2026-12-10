@@ -55,7 +55,8 @@ async function registerStaratelj(req, res) {
 
 async function loginStaratelj(req, res) {
   const staratelj = await Staratelj.findOne({ username: req.body.username }).select("+password");
-  if (!staratelj || !await comparePassword(req.body.password, staratelj.password)) {
+  if (!staratelj || staratelj.status === 0
+    || !await comparePassword(req.body.password, staratelj.password)) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
@@ -71,7 +72,7 @@ async function loginStaratelj(req, res) {
 
 async function loginVaspitac(req, res) {
   const vaspitac = await Vaspitac.findOne({ username: req.body.username }).select("+password");
-  if (!vaspitac || vaspitac.uloga === "admin"
+  if (!vaspitac || vaspitac.status === 0 || vaspitac.uloga === "admin"
     || !await comparePassword(req.body.password, vaspitac.password)) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
@@ -96,7 +97,8 @@ async function loginAdmin(req, res) {
     uloga: "admin",
   }).select("+password");
 
-  if (!admin || !await comparePassword(req.body.password, admin.password)) {
+  if (!admin || admin.status === 0
+    || !await comparePassword(req.body.password, admin.password)) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 

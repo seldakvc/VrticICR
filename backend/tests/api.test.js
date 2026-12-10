@@ -13,6 +13,11 @@ import validateBody from "../src/middleware/validateBody.js";
 import authenticate from "../src/middleware/authenticate.js";
 import { childScope } from "../src/controllers/dijeteController.js";
 import {
+  loginAdmin,
+  loginStaratelj,
+  loginVaspitac,
+} from "../src/controllers/authController.js";
+import {
   educatorRegistrationRules,
   enrollmentRequestRules,
 } from "../src/middleware/validationRules.js";
@@ -203,6 +208,50 @@ test("Express JWTs carry the account role and use the configured secret", () => 
     const adminToken = createToken({ _id: id }, "admin");
     assert.equal(verifyToken(adminToken).role, "admin");
   } finally {
+    if (previousSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = previousSecret;
+    }
+  }
+});
+
+test("inactive guardian, educator, and admin accounts cannot log in", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  const originalGuardianFindOne = Staratelj.findOne;
+  const originalEducatorFindOne = Vaspitac.findOne;
+  const password = "test-login-password";
+  const passwordHash = await bcrypt.hash(password, 4);
+  const cases = [
+    [Staratelj, loginStaratelj, { status: 0 }],
+    [Vaspitac, loginVaspitac, { status: 0, uloga: "vaspitac" }],
+    [Vaspitac, loginAdmin, { status: 0, uloga: "admin" }],
+  ];
+
+  process.env.JWT_SECRET = "test-only-secret";
+  try {
+    for (const [Model, login, account] of cases) {
+      Model.findOne = () => ({ select: async () => ({ ...account, password: passwordHash }) });
+      let statusCode;
+      let body;
+      const response = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(value) {
+          body = value;
+          return this;
+        },
+      };
+
+      await login({ body: { username: "test-user", password } }, response);
+      assert.equal(statusCode, 401);
+      assert.deepEqual(body, { message: "Invalid credentials" });
+    }
+  } finally {
+    Staratelj.findOne = originalGuardianFindOne;
+    Vaspitac.findOne = originalEducatorFindOne;
     if (previousSecret === undefined) {
       delete process.env.JWT_SECRET;
     } else {
