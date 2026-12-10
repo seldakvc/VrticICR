@@ -1,0 +1,44 @@
+name: Weekly npm audit
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: npm audit
+        run: npm audit
+        continue-on-error: true
+
+      - name: npm audit fix
+        run: npm audit fix
+        continue-on-error: true
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: apply npm audit fixes"
+          title: "chore: apply npm audit fixes"
+          body: "Automated dependency updates from npm audit fix."
+          branch: chore/npm-audit-fix
+          delete-branch: true
